@@ -315,6 +315,7 @@ const SUPABASE_URL = "https://cframkspqbmyiyrfsqlc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_xaD8YiQZSFDikmrKXFst8g_HpLXWA04";
 // ==========================================================================
 
+const BOOT_HASH = location.hash;
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -481,6 +482,10 @@ function setMode(m){
   setMsg("authMsg", "");
 }
 $("forgotBtn").onclick = () => setMode(authMode === "forgot" ? "login" : "forgot");
+if(/error_code=|error_description=/.test(BOOT_HASH)){
+  location.hash = "#account"; setMode("forgot");
+  setMsg("authMsg", /expired|otp_expired/.test(BOOT_HASH) ? "রিসেট লিংকের মেয়াদ শেষ হয়েছে বা আগেই একবার খোলা হয়েছে। নতুন লিংক পাঠিয়ে Chrome ব্রাউজারে সরাসরি খুলুন।" : "লিংকটি কাজ করেনি, আবার রিসেট লিংক পাঠান।", true);
+}
 $("authToggle").onclick = () => setMode(authMode === "signup" ? "login" : "signup");
 $("authBtn").onclick = async () => {
   const email = $("uEmail").value.trim();
@@ -749,6 +754,7 @@ function renderUsers(){
         <label>মোবাইল নম্বর</label><input class="ep" type="tel" value="${esc(u.phone)}">
         <button class="sm su">💾 সংশোধন সেভ</button>
         <button class="sm sec ov">📦 অর্ডার দেখুন</button>
+        <button class="sm sp">🔑 নতুন পাসওয়ার্ড সেট করুন</button>
         <button class="sm sec rp">🔑 পাসওয়ার্ড রিসেট মেইল</button>
         ${u.is_adm ? "" : `<button class="sm sec bl">${u.blocked ? "✅ আনব্লক" : "⛔ ব্লক"}</button><button class="sm danger du">🗑 অ্যাকাউন্ট মুছুন</button>`}
       </div>`;
@@ -763,6 +769,14 @@ function renderUsers(){
     d.querySelector(".ov").onclick = () => {
       $("search").value = u.phone || u.name || u.email; filter = "all";
       document.querySelector('#tabs button[data-t="tOrders"]').click(); renderOrders();
+    };
+    d.querySelector(".sp").onclick = async () => {
+      const pw = prompt(u.email + " এর জন্য নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর):");
+      if(pw === null) return;
+      if(pw.length < 6) return alert("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।");
+      if(!confirm("পাসওয়ার্ড বদলে দেবেন? তার সব ডিভাইসে আগের লগইন বন্ধ হয়ে যাবে।")) return;
+      const r = await sb.rpc("admin_set_password", {p_id: u.id, p_password: pw});
+      alert(r.error ? "বদলানো যায়নি: " + r.error.message : "পাসওয়ার্ড বদলানো হয়েছে ✓ ইউজারকে নতুন পাসওয়ার্ডটা জানিয়ে দিন।");
     };
     d.querySelector(".rp").onclick = async () => {
       if(!confirm(u.email + " ঠিকানায় পাসওয়ার্ড রিসেট লিংক পাঠাবেন?")) return;
